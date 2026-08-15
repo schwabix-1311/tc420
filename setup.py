@@ -16,9 +16,11 @@ setup(
     description="TC420 LED Controller library and command line interface",
     long_description=README,
     long_description_content_type="text/markdown",
-    url="https://github.com/wallneradam/tc420",
+    url="https://github.com/schwabix-1311/tc420",
     author="Adam Wallner",
     author_email="adam.wallner@gmail.com",
+    maintainer="Markus Kuhn",
+    maintainer_email="schwabix@n-irgendwo.online",
     license="GPLv3+",
     packages=["tc420"],
     classifiers=[
