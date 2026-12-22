@@ -5,10 +5,24 @@ You can found more information on its fun (not official) site: https://www.tc420
 
 I reverse engineered the USB protocol the device uses and wrote this library and CLI tool for making endless possibilities from this device. I successfully implemented all the functions PLED.exe have.
 
-The library is cross platform, works everywhere where [libusb](https://github.com/libusb/libusb) works. But because it is a HID device, and MacOS does not allow to detach kernel drivers of HID devices, on MacOS it is extremely hard to make it work in current form. But I tested on **Windows** and **Linux**, and works fine there. It works on (all kinds of) Raspberry Pi.
+The library is cross platform, works everywhere where [libusb](https://github.com/libusb/libusb) works. But because it is a HID device, and MacOS does not allow to detach kernel drivers of HID devices, on MacOS it is extremely hard to make it work in current form. But I tested on **Windows** and **Linux**, and works fine there (version 0.5 was only tested on Linux). It works on (all kinds of) Raspberry Pi.
 (Actually there is a python library for HID devices, so theoretically it is possible to rewrite the lib using hidapi, and then it could work on MacOS as well, pull requests are welcome...)
 
 It has a full featured **CLI**, which can act as a reference for the libray. Also you can use it for automation, or just for fun.
+
+This is the continuation of [Adam Wallner's original project](https://github.com/wallneradam/tc420), which is archived. Please report issues [here](https://github.com/schwabix-1311/tc420/issues).
+
+## Changes in 0.5 (December 2026)
+
+- Works with current versions of `click`; 0.2.1 failed with `'Group' object has no attribute 'resultcallback'`
+- Fewer USB timeouts when several commands are sent in a row, e.g. modes with many steps
+- Support for several TC420 on one computer: `tc420 device <index> ...`, or `TC420(dev_index=...)` in Python
+- Windows: no longer fails when detaching the kernel driver
+- The udev rule allows access for all users, not only the *plugdev* group
+- `TC420.time_sync(date)` uses the given date, it always sent the current time before
+- `play`: jump steps reach their exact value, a jump to 0 left the channel on at 1%
+- `mode`: bank 64 is rejected, 63 is the highest one
+- Needs Python 3.9 or newer
 
 ## Possibilities / ideas
 
@@ -30,7 +44,7 @@ pip3 install tc420
 ```
 - Install libusb if not installed. On Raspberry pi it is installed by default.
 - Create a *plugdev* group if not exists, it exists by default in all Debian based distros.
-- Enable the access of the device by users in plugdev group with an udev rule found here: [99-tc420.rules](https://raw.githubusercontent.com/wallneradam/tc420/main/etc/udev/rules.d/99-tc420.rules).
+- Enable the access of the device by users in plugdev group with an udev rule found here: [99-tc420.rules](https://raw.githubusercontent.com/schwabix-1311/tc420/main/etc/udev/rules.d/99-tc420.rules).
 Put that (by root user) in */etc/udev/rules.d/*, then replug your device.
 - Put yourself into the *plugdev* group then relogin:
 ```bash
@@ -39,7 +53,7 @@ sudo adduser your_user_name plugdev
 
 ### Windows
 
-- Install Python 3.6+ if not installed: https://docs.python.org/3/using/windows.html
+- Install Python 3.9+ if not installed: https://docs.python.org/3/using/windows.html
 - Install the library:
 ```
 pip install tc420
@@ -52,7 +66,7 @@ This description works without modification on Linux, on Windows, you may need t
 
 - Clone package from GitHub:
 ```
-git clone https://github.com/wallneradam/tc420.git
+git clone https://github.com/schwabix-1311/tc420.git
 ```
 - Install virtualenv (globally) if not yet installed:
 ```

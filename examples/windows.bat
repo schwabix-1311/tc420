@@ -1,4 +1,5 @@
-python ./tc420-cli.py ^
+cd /d "%~dp0.."
+python -m tc420 ^
     time-sync ^
     play ^
         -n "Play" ^

@@ -1,1 +1,3 @@
 include requirements.txt
+recursive-include etc *.rules
+recursive-include examples *.sh *.bat

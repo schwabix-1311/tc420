@@ -5,9 +5,9 @@ from setuptools import setup
 HERE = pathlib.Path(__file__).parent
 
 # The text of the README file
-README = (HERE / "README.md").read_text()
+README = (HERE / "README.md").read_text(encoding="utf-8")
 # We have list of requirements in the requirements.txt
-REQUIREMENTS = (HERE / "requirements.txt").read_text().splitlines()
+REQUIREMENTS = (HERE / "requirements.txt").read_text(encoding="utf-8").splitlines()
 
 # This call to setup() does all the work
 setup(
@@ -17,12 +17,17 @@ setup(
     long_description=README,
     long_description_content_type="text/markdown",
     url="https://github.com/schwabix-1311/tc420",
+    project_urls={
+        "Issues": "https://github.com/schwabix-1311/tc420/issues",
+        "Original project": "https://github.com/wallneradam/tc420",
+    },
     author="Adam Wallner",
     author_email="adam.wallner@gmail.com",
     maintainer="Markus Kuhn",
     maintainer_email="schwabix@n-irgendwo.online",
     license="GPLv3+",
     packages=["tc420"],
+    python_requires=">=3.9",
     classifiers=[
         "Development Status :: 5 - Production/Stable",
         "License :: OSI Approved :: GNU General Public License v3 or later (GPLv3+)",
@@ -30,7 +35,7 @@ setup(
         "Operating System :: POSIX :: Linux",
         "Environment :: Console",
         "Programming Language :: Python :: 3",
-        "Programming Language :: Python :: 3.5",
+        "Programming Language :: Python :: 3 :: Only",
         "Topic :: Software Development :: Libraries :: Python Modules",
         "Topic :: System :: Hardware :: Hardware Drivers",
         "Topic :: Home Automation",

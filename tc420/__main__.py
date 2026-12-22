@@ -64,7 +64,7 @@ def cmd_group(ctx: Context):
     You can chain multiple commands (see below) together like this:
 
     \b
-    tc420-cli {MULTILINE_DIVIDER}
+    tc420 {MULTILINE_DIVIDER}
         device 0 {MULTILINE_DIVIDER}
         time-sync {MULTILINE_DIVIDER}
         mode -n test1 -s 00:00 0 0 0 0 0 -s 12:00 100 100 100 100 100 {MULTILINE_DIVIDER}
@@ -73,7 +73,7 @@ def cmd_group(ctx: Context):
     If you need further help of a command, you can use --help option after the command name:
 
     \b
-    tc420-cli mode --help
+    tc420 mode --help
     """
     # Initialize context
     ctx.ensure_object(CtxObj)

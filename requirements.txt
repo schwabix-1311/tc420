@@ -1,2 +1,2 @@
-pyusb
-click
+pyusb>=1.2.1
+click>=8.0
