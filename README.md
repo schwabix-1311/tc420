@@ -1,7 +1,7 @@
 # TC420 LED Controller Python Library and Command Line Interface
 
 The TC420 is an LED dimmer/controller mainly used for aquarium lighting. It comes with a program called PLED, but PLED is not very well written, runs on Windows only and is not suited to automation.
-You can find more information about the device on this unofficial fan site: https://www.tc420.net/.
+You can find more information about the device in this [archived copy of an unofficial fan site](https://web.archive.org/web/20201111221135/https://www.tc420.net/).
 
 Adam Wallner reverse engineered the USB protocol of the device and wrote this library and CLI tool, which open up endless possibilities for it. All functions of PLED.exe are implemented.
 
