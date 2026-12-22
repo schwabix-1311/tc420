@@ -264,8 +264,10 @@ class PlayInitPacket(TC420Packet):
         super().__init__()
 
         self.add_string(name.encode('ascii', errors='replace'))
-        # 0x7f in PLED.exe, but it seems it has no effect
-        self.add_ushort(0x7f)
+        # 0x7f in PLED.exe, but it seems it has no effect. The device rejects more
+        # than 8 bytes of data, so there is no room for it after a longer name.
+        if len(name) <= 6:
+            self.add_ushort(0x7f)
 
 
 class PlaySetChannels(TC420Packet):

@@ -21,6 +21,7 @@ This is the continuation of [Adam Wallner's original project](https://github.com
 - The udev rule allows access for all users, not only the *plugdev* group
 - `TC420.time_sync(date)` uses the given date, it always sent the current time before
 - `play`: jump steps reach their exact value, a jump to 0 left the channel on at 1%
+- `play`: names with 7 or 8 characters work
 - `mode`: bank 64 is rejected, 63 is the highest one
 - Needs Python 3.9 or newer
 

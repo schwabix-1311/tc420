@@ -10,7 +10,7 @@ import usb.core
 from click.testing import CliRunner
 
 from tc420.__main__ import cmd_group
-from tc420.tc420 import NoDeviceFoundError, TC420
+from tc420.tc420 import NoDeviceFoundError, PlayInitPacket, TC420
 
 TIME_SYNC, MODE_INIT, MODE_STEP = 0x11, 0x12, 0x13
 MODE_STEPS_STOP, MODE_STOP, MODE_CLEAR_ALL = 0x01, 0x02, 0x03
@@ -59,9 +59,11 @@ class FakeHandle:
             raise usb.core.USBError("Resource busy", errno=16)
         self.device.claimed_by = self
         self.device.sent.append(bytes(packet))
+        # A real TC420 answers with 2 if play mode's data is longer than 8 bytes
+        self.status = 2 if packet[2] == PLAY_INIT and packet[4] > 8 else 1
 
     def read(self, size, timeout=None):
-        return bytearray(b"\x00\x00\x00\x00\x01" + b"\x00" * (size - 5))
+        return bytearray([0, 0, 0, 0, self.status] + [0] * (size - 5))
 
 
 class TC420TestCase(unittest.TestCase):
@@ -125,6 +127,20 @@ class TestLibrary(TC420TestCase):
         TC420().play("test", adapter=lambda i: steps[i] if i < len(steps) else None)
         values = {p[6] for p in self.devices[0].sent if p[2] == PLAY_SET}
         self.assertEqual(values, {100})
+
+
+    def test_play_name_length(self):
+        for name in ("T", "aquaPi", "Testing", "Testing8"):
+            with self.subTest(name=name):
+                self.assertTrue(TC420().send(PlayInitPacket(name)))
+                packet = self.devices[0].sent[-1]
+                self.assertEqual(packet[5:5 + len(name)], name.encode())
+                self.devices[0].claimed_by = None
+        with self.assertRaises(AssertionError):
+            PlayInitPacket("Testing89")
+
+    def test_play_init_packet_of_short_names(self):
+        self.assertEqual(PlayInitPacket("aquaPi")()[:14], b"\x55\xaa\x15\x00\x08aquaPi\x00\x7f\x00")
 
 
 class TestCli(TC420TestCase):
