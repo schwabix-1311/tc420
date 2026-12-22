@@ -104,6 +104,8 @@ def device(ctx: Context, index: int):
             ctx.obj.mode_stop_neded = False
 
         print(f"Selecting TC420 #{index} for following operations.", end=" ", flush=True)
+        # Might be the same device, it can't be used while the old object holds it
+        ctx.obj.dev.close()
         ctx.obj.dev = TC420(dev_index=index)
     except NoDeviceFoundError as e:
         print(str(e), file=sys.stderr)

@@ -6,6 +6,7 @@ import unittest
 from datetime import datetime
 from unittest import mock
 
+import usb.core
 from click.testing import CliRunner
 
 from tc420.__main__ import cmd_group
@@ -20,13 +21,32 @@ STEPS = ["-s", "08:00", "0", "0", "0", "0", "0",
 
 
 class FakeDevice:
-    """ Records written packets, answers each one with OK """
-    bus = 1
-    parent = None
+    """ Records the packets it receives """
 
     def __init__(self, port_number):
         self.port_number = port_number
         self.sent = []
+        self.claimed_by = None
+
+    def commands(self):
+        return [p[2] for p in self.sent]
+
+
+class FakeHandle:
+    """
+    What usb.core.find() returns: one connection to a device, answers each packet with OK.
+    Like pyusb, it claims the device on first use and keeps it until disposed.
+    """
+    bus = 1
+    parent = None
+
+    def __init__(self, device):
+        self.device = device
+        self.port_number = device.port_number
+
+    def dispose(self):
+        if self.device.claimed_by is self:
+            self.device.claimed_by = None
 
     def is_kernel_driver_active(self, _):
         return False
@@ -35,13 +55,13 @@ class FakeDevice:
         return {(0, 0): [self, self]}  # config -> interface -> in/out endpoint
 
     def write(self, packet, timeout=None):
-        self.sent.append(bytes(packet))
+        if self.device.claimed_by not in (None, self):
+            raise usb.core.USBError("Resource busy", errno=16)
+        self.device.claimed_by = self
+        self.device.sent.append(bytes(packet))
 
     def read(self, size, timeout=None):
         return bytearray(b"\x00\x00\x00\x00\x01" + b"\x00" * (size - 5))
-
-    def commands(self):
-        return [p[2] for p in self.sent]
 
 
 class TC420TestCase(unittest.TestCase):
@@ -51,12 +71,14 @@ class TC420TestCase(unittest.TestCase):
 
         def find(find_all=False, **_):
             if find_all:
-                return iter(self.devices)
-            return self.devices[0] if self.devices else None
+                return iter([FakeHandle(d) for d in self.devices])
+            return FakeHandle(self.devices[0]) if self.devices else None
 
-        patcher = mock.patch("usb.core.find", find)
-        patcher.start()
-        self.addCleanup(patcher.stop)
+        for target, fake in (("usb.core.find", find),
+                             ("usb.util.dispose_resources", FakeHandle.dispose)):
+            patcher = mock.patch(target, fake)
+            patcher.start()
+            self.addCleanup(patcher.stop)
 
     def cli(self, *args, exit_code=0):
         result = CliRunner().invoke(cmd_group, args)
@@ -115,6 +137,13 @@ class TestCli(TC420TestCase):
         self.assertEqual(self.devices[0].commands(), [TIME_SYNC])
         self.assertEqual(self.devices[1].commands(), [TIME_SYNC])
         self.cli("device", "5", exit_code=1)
+
+    def test_reselect_device_in_use(self):
+        # port 3 is the default device and also has index 1
+        self.cli("time-sync", "device", "1", "time-sync", "device", "0", "time-sync",
+                 "device", "1", "time-sync")
+        self.assertEqual(self.devices[0].commands(), [TIME_SYNC] * 3)
+        self.assertEqual(self.devices[1].commands(), [TIME_SYNC])
 
     def test_chained_modes(self):
         self.cli("time-sync", "mode", "-n", "one", *STEPS, "mode", "-n", "two", *STEPS)

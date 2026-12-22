@@ -16,6 +16,7 @@ This program is free software: you can redistribute it and/or modify
 """
 from typing import Callable, Tuple, Union
 import usb.core
+import usb.util
 from datetime import datetime, time
 from struct import pack, unpack
 from time import time as timestamp
@@ -338,6 +339,12 @@ class TC420:
         self._in_play = False
         self._play_step_data: Tuple[float, int, int, int, int, int] = None
         self._play_step_start: int = None
+
+    def close(self) -> None:
+        """
+        Release the USB device. Needed before the same device can be used by another TC420 object.
+        """
+        usb.util.dispose_resources(self.dev)
 
     def send(self, packet: TC420Packet, check=True) -> bool:
         """ Send a packet to device and wait for answer """
