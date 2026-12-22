@@ -1,80 +1,84 @@
 #!/usr/bin/env bash
-# Build (and optionally upload) a PyPI release of this package.
+# Build, check and upload a PyPI release of this package.
+#
+#   ./make_pypi_package build          test + build into dist/, uploads nothing
+#   ./make_pypi_package upload test    upload dist/ to TestPyPI (rehearsal)
+#   ./make_pypi_package upload pypi    upload dist/ to the real PyPI
+#
+# The version is set in setup.py. "upload" never rebuilds, so what gets
+# published is exactly what was built and tested. twine asks for the API token.
 set -euo pipefail
 
-SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-cd "$SCRIPT_DIR"
+cd "$(dirname "${BASH_SOURCE[0]}")"
 
-VENV_DIR="venv"
+die() { echo "ERROR: $*" >&2; exit 1; }
 
-echo "== 1. build environment =="
-if [ ! -d "$VENV_DIR" ]; then
-    echo "Creating venv in $VENV_DIR ..."
-    python3 -m venv "$VENV_DIR"
-fi
-# shellcheck disable=SC1091
-source "$VENV_DIR/bin/activate"
-pip install -q --upgrade pip build twine
+usage() { sed -n '2,9p' "$0" | sed 's/^# \{0,1\}//'; exit 1; }
 
-echo
-echo "== 2. version =="
-CURRENT_VERSION="$(python3 -c "import re; print(re.search(r'version=\"([^\"]+)\"', open('setup.py').read()).group(1))")"
-read -rp "Version to release [$CURRENT_VERSION]: " NEW_VERSION
-NEW_VERSION="${NEW_VERSION:-$CURRENT_VERSION}"
-if [ "$NEW_VERSION" != "$CURRENT_VERSION" ]; then
-    sed -i "s/version=\"$CURRENT_VERSION\"/version=\"$NEW_VERSION\"/" setup.py
-    echo "setup.py updated: $CURRENT_VERSION -> $NEW_VERSION"
-fi
+# dist/ belongs to exactly this commit, with nothing changed since
+require_clean_tree() {
+    [ -z "$(git status --porcelain)" ] || die "uncommitted changes, commit them first"
+}
 
-echo
-echo "== 3. clean previous build artifacts =="
-rm -rf build dist ./*.egg-info
+build() {
+    require_clean_tree
 
-echo
-echo "== 4. build sdist + wheel =="
-python3 -m build
+    echo "== build environment =="
+    [ -d venv ] || python3 -m venv venv
+    venv/bin/pip install -q --upgrade pip build twine -r requirements.txt
 
-echo
-echo "== 5. validate =="
-twine check dist/*
+    echo "== unit tests =="
+    venv/bin/python -m unittest discover -s tests
 
-echo
-echo "== 6. upload =="
-read -rp "Upload to TestPyPI first? [Y/n]: " DO_TEST
-DO_TEST="${DO_TEST:-Y}"
-if [[ "$DO_TEST" =~ ^[Yy] ]]; then
-    if [ -z "${TWINE_PASSWORD:-}" ]; then
-        read -rp "TestPyPI API token username [__token__]: " TEST_USER
-        TEST_USER="${TEST_USER:-__token__}"
-        read -rsp "TestPyPI API token: " TEST_TOKEN
-        echo
-        TWINE_USERNAME="$TEST_USER" TWINE_PASSWORD="$TEST_TOKEN" \
-            twine upload --repository testpypi dist/*
-    else
-        twine upload --repository testpypi dist/*
-    fi
-    echo "Uploaded to TestPyPI. Verify with:"
-    echo "  pip install --index-url https://test.pypi.org/simple/ $(python3 -c "import re; print(re.search(r'name=\"([^\"]+)\"', open('setup.py').read()).group(1))")"
-else
-    echo "Skipped TestPyPI upload."
-fi
+    echo "== build =="
+    rm -rf build dist ./*.egg-info
+    venv/bin/python -m build
+    venv/bin/twine check --strict dist/*
 
-read -rp "Upload to the REAL PyPI now? [y/N]: " DO_REAL
-DO_REAL="${DO_REAL:-N}"
-if [[ "$DO_REAL" =~ ^[Yy] ]]; then
-    if [ -z "${TWINE_PASSWORD:-}" ]; then
-        read -rp "PyPI API token username [__token__]: " PROD_USER
-        PROD_USER="${PROD_USER:-__token__}"
-        read -rsp "PyPI API token: " PROD_TOKEN
-        echo
-        TWINE_USERNAME="$PROD_USER" TWINE_PASSWORD="$PROD_TOKEN" \
-            twine upload dist/*
-    else
-        twine upload dist/*
-    fi
-    echo "Uploaded to PyPI."
-else
-    echo "Skipped real PyPI upload. Artifacts are in dist/ if you want to upload manually later."
-fi
+    echo "== install the wheel in a fresh environment =="
+    CHECK_DIR="$(mktemp -d)"
+    trap 'rm -rf "$CHECK_DIR"' EXIT
+    python3 -m venv "$CHECK_DIR/venv"
+    "$CHECK_DIR/venv/bin/pip" install -q dist/*.whl
+    # from another directory, else Python would import the local sources
+    (cd "$CHECK_DIR" && venv/bin/tc420 --help >/dev/null \
+        && venv/bin/python -c "from tc420.tc420 import TC420, PlaySetChannels")
 
-deactivate
+    git rev-parse HEAD > dist/.commit
+    (cd dist && sha256sum -- *.whl *.tar.gz > .sha256)
+
+    echo "== contents =="
+    python3 -m zipfile -l dist/*.whl
+    tar tzf dist/*.tar.gz
+    echo "== ready for upload =="
+    cat dist/.sha256
+}
+
+upload() {
+    local repository
+    case "${1:-}" in
+        test) repository=testpypi ;;
+        pypi) repository=pypi ;;
+        *) usage ;;
+    esac
+
+    [ -f dist/.commit ] || die "nothing built, run: $0 build"
+    require_clean_tree
+    [ "$(cat dist/.commit)" = "$(git rev-parse HEAD)" ] \
+        || die "dist/ was built from another commit, run: $0 build"
+    (cd dist && sha256sum --quiet -c .sha256) || die "dist/ has changed since the build"
+
+    echo "Upload to $repository:"
+    cat dist/.sha256
+    echo "Files of a version can never be replaced after the upload."
+    read -rp "Type '$repository' to continue: " answer
+    [ "$answer" = "$repository" ] || die "cancelled"
+
+    venv/bin/twine upload --repository "$repository" dist/*.whl dist/*.tar.gz
+}
+
+case "${1:-}" in
+    build) build ;;
+    upload) upload "${2:-}" ;;
+    *) usage ;;
+esac
