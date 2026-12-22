@@ -363,7 +363,7 @@ class TC420:
         Send date and time to the device
         :param date: The date and time you want to set on device, if not specified, the time of this computer is used
         """
-        return self.send(TimeSyncPacket())
+        return self.send(TimeSyncPacket(date))
 
     def mode(self, name: str,
              steps: Tuple[Tuple[datetime, int, int, int, int, int]],
@@ -474,7 +474,9 @@ class TC420:
 
                         # If timer is out
                         if elapsed_time >= self._play_step_data[0]:
-                            last_channel_values = list(self._play_step_data[1:])
+                            # Negative values are jumps, shifted by one
+                            last_channel_values = [v if v >= 0 else -v - 1
+                                                   for v in self._play_step_data[1:]]
                             cur_channel_values = last_channel_values
                             idx += 1
                             self._play_step_data = None

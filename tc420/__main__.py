@@ -124,7 +124,7 @@ def time_sync(ctx: Context):
 @click.pass_context
 @click.option("--name", "-n", type=str, help="The name of the mode.", required=True,
               metavar="<MODE NAME>")
-@click.option("--bank", "-b", type=click.IntRange(-1, 64),
+@click.option("--bank", "-b", type=click.IntRange(-1, 63),
               help="The program bank number mode will use. It is indexed from 0."
               "If it is not specified or it is -1 then automatic bank numbering is used.",
               metavar="<BANK NUMBER>", default=-1)
